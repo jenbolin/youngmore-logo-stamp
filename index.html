@@ -465,6 +465,21 @@ function saveSettings() {
   catch { return false; }
 }
 
+// Opened straight from disk, the template is valid HTML that renders a tool
+// with no logos and no presets — indistinguishable from a broken build. Say so.
+if (document.title === '__' + 'TITLE__') {
+  document.body.innerHTML =
+    '<div style="max-width:34rem;margin:14vh auto;padding:28px;border:1px solid var(--line);'
+    + 'border-radius:16px;background:var(--card);line-height:1.8">'
+    + '<h1 style="margin:0 0 12px;font-size:19px">這是樣板，不是可以用的工具</h1>'
+    + '<p style="margin:0 0 12px;color:var(--muted)">'
+    + '<code>template.html</code> 的 Logo 與文字預設要等建置時才會填進去，'
+    + '直接打開會看到一個沒有 Logo 的空工具。</p>'
+    + '<p style="margin:0;color:var(--muted)">請改開 <code>index.html</code>；'
+    + '若還沒建置過，先執行建置腳本產生它。</p></div>';
+  throw new Error('template opened directly; run the build first');
+}
+
 const $ = id => document.getElementById(id);
 const drop = $('drop'), fileInput = $('file'), queueEl = $('queue');
 const preview = $('preview'), emptyEl = $('empty'), metaEl = $('meta');
