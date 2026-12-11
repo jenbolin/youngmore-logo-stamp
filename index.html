@@ -40,15 +40,51 @@
   header h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: .02em; }
   header .hint { color: var(--muted); font-size: 13px; }
 
+  /* Three columns, read left to right in the order the work happens:
+     素材（圖片、檔名、要蓋什麼） → 預覽 → 位置與大小、輸出.
+     Each column is its own flex stack so panels never fight over row heights. */
   main {
     display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr) 260px;
     gap: 24px;
     padding: 24px 28px 60px;
     align-items: start;
   }
-  @media (max-width: 900px) {
-    main { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 1280px) {
+    main { grid-template-columns: 300px minmax(0, 1fr) 288px; }
+  }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  /* Wide: the preview and the controls stay on screen while the left column
+     scrolls, so you never drag a slider with the picture out of view. */
+  @media (min-width: 1000px) {
+    .col-right { position: sticky; top: 16px; max-height: calc(100vh - 32px); }
+    /* On a short window the sliders scroll inside their own panel; the
+       download buttons below never leave the screen. */
+    #pPos { min-height: 0; overflow-y: auto; }
+    #pExport { flex: none; }
+    .stage { position: sticky; top: 16px; }
+    /* Hosted copy lists every export under the preview — too tall to pin. */
+    .stage:has(#exportStrip:not([hidden])) { position: static; }
+  }
+  /* Medium: controls drop under the preview instead of squeezing it. */
+  @media (min-width: 760px) and (max-width: 999px) {
+    main { grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .col-left { grid-column: 1; grid-row: 1 / span 2; }
+    .stage { grid-column: 2; grid-row: 1; }
+    .col-right { grid-column: 2; grid-row: 2; }
+  }
+  /* Narrow: one column, ordered by task rather than by source. */
+  @media (max-width: 759px) {
+    main { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px 16px 48px; }
+    header { padding: 16px; }
+    .col { display: contents; }
+    #pUpload { order: 1; }
+    #pWhat   { order: 2; }
+    .stage   { order: 3; }
+    #pPos    { order: 4; }
+    #pName   { order: 5; }
+    #pExport { order: 6; }
   }
 
   .panel {
@@ -57,7 +93,6 @@
     border-radius: 16px;
     padding: 18px;
   }
-  .panel + .panel { margin-top: 16px; }
   .panel h2 {
     margin: 0 0 14px;
     font-size: 13px;
@@ -89,7 +124,44 @@
     margin-bottom: 6px;
   }
   .field label b { font-weight: 600; color: var(--purple); font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; accent-color: var(--purple); }
+
+  /* Sliders are drawn by hand so the thumb size is known, which lets the gold
+     tick under the track sit exactly on the house-style value. */
+  .range { position: relative; padding: 4px 0 9px; }
+  .range::after {
+    content: ""; position: absolute; bottom: 0;
+    left: calc(8px + (100% - 16px) * var(--def, 0));
+    width: 2px; height: 6px; margin-left: -1px;
+    background: var(--gold); border-radius: 1px;
+    pointer-events: none;
+  }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    display: block; width: 100%; height: 16px; margin: 0;
+    background: transparent; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px; background: rgba(105, 81, 164, .2);
+  }
+  input[type=range]::-moz-range-track {
+    height: 4px; border-radius: 2px; background: rgba(105, 81, 164, .2);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--purple);
+    box-shadow: 0 1px 3px rgba(70, 57, 58, .25);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--purple);
+    box-shadow: 0 1px 3px rgba(70, 57, 58, .25);
+  }
+  input[type=range]:focus-visible { outline: none; }
+  input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(105, 81, 164, .28); }
+  input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(105, 81, 164, .28); }
+
+  button:focus-visible { outline: 2px solid rgba(105, 81, 164, .55); outline-offset: 2px; }
 
   .seg { display: flex; gap: 6px; flex-wrap: wrap; }
   .seg button {
@@ -137,11 +209,14 @@
   }
   .logo-seg button[aria-pressed="true"] { background: #EFE9F8; border-color: var(--purple); border-width: 2px; }
 
-  .actions { display: flex; gap: 8px; margin-top: 4px; }
+  .actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .actions .wide { grid-column: 1 / -1; padding: 13px 14px; font-size: 16px; }
+  /* The narrow side column only has room for one button per row. */
+  @media (min-width: 1280px), (max-width: 999px) { .actions { grid-template-columns: 1fr 1fr; } }
   .btn {
-    flex: 1;
-    padding: 11px 14px;
+    padding: 10px 8px;
     font: inherit;
+    font-size: 14px;
     font-weight: 600;
     border-radius: 10px;
     border: 1px solid var(--purple);
@@ -150,11 +225,54 @@
     cursor: pointer;
   }
   .btn.ghost { background: #fff; color: var(--purple); }
+  .btn:not(:disabled):hover { filter: brightness(.94); }
+  .btn.ghost:not(:disabled):hover { background: var(--purple-soft); filter: none; }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
-  .btn-link {
-    font: inherit; font-size: 12px; color: var(--muted);
-    background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline;
+
+  /* 位置與大小 */
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 14px;
   }
+  .panel-head h2 { margin: 0; }
+  .pill {
+    font-size: 11.5px; line-height: 1.5; white-space: nowrap;
+    padding: 2px 9px; border-radius: 999px;
+    background: var(--purple-soft); color: var(--purple);
+  }
+  .pill[data-off="true"] { background: #FBF1E0; color: #8A5E1F; }
+
+  .group + .group { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .group-title { font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--muted); margin-bottom: 10px; }
+  .group-title small { display: block; margin-top: 2px; font-weight: 400; letter-spacing: 0; line-height: 1.5; }
+  /* flex gap, not margins: hidden fields (text vs logo mode) leave no stray space */
+  .fields { display: flex; flex-direction: column; gap: 14px; }
+  .fields .field { margin: 0; }
+
+  .corner-field { display: flex; align-items: center; gap: 16px; }
+  .corner-pad {
+    position: relative; flex: none;
+    width: 104px; height: 130px;      /* 4:5, the shape of the posts */
+    border: 1px solid var(--line); border-radius: 8px; background: var(--purple-soft);
+  }
+  .corner-pad button {
+    position: absolute; width: 40px; height: 24px; padding: 0;
+    border: 1.5px solid rgba(105, 81, 164, .35); border-radius: 5px;
+    background: #fff; cursor: pointer;
+    transition: background .12s, border-color .12s;
+  }
+  .corner-pad button:hover { border-color: var(--purple); }
+  .corner-pad button[aria-pressed="true"] { background: var(--purple); border-color: var(--purple); }
+  .corner-pad [data-corner="tl"] { top: 8px; left: 8px; }
+  .corner-pad [data-corner="tr"] { top: 8px; right: 8px; }
+  .corner-pad [data-corner="bl"] { bottom: 8px; left: 8px; }
+  .corner-pad [data-corner="br"] { bottom: 8px; right: 8px; }
+  .corner-info { min-width: 0; }
+  .corner-info strong { display: block; font-size: 20px; line-height: 1.3; color: var(--purple); }
+  .corner-info span { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+  .drift-note { margin-top: 14px; font-size: 12px; line-height: 1.6; color: #8A5E1F; }
+  #reset { width: 100%; margin-top: 14px; }
 
   input[type=text] {
     width: 100%;
@@ -304,8 +422,8 @@
 </header>
 
 <main>
-  <div>
-    <div class="panel">
+  <div class="col col-left">
+    <div class="panel" id="pUpload">
       <div class="drop" id="drop">
         <strong>拖曳圖片到這裡</strong>
         <span>或點一下選檔案 · 支援多張</span>
@@ -315,13 +433,13 @@
       <div class="name-preview" id="orderHint" hidden>拖曳縮圖可調整順序，編號會跟著更新。</div>
     </div>
 
-    <div class="panel">
+    <div class="panel" id="pName">
       <h2>輸出檔名</h2>
       <input type="text" id="baseName" placeholder="例如：缺鋅貼文" autocomplete="off" spellcheck="false">
       <div class="name-preview" id="namePreview">留空則沿用原檔名，加上 <code>-logo</code>。</div>
     </div>
 
-    <div class="panel">
+    <div class="panel" id="pWhat">
       <h2>要蓋什麼</h2>
       <div class="field">
         <div class="seg" id="modeSeg">
@@ -354,61 +472,81 @@
         </div>
       </div>
     </div>
-
-    <div class="panel">
-      <h2>位置與大小</h2>
-      <div class="field">
-        <label>角落位置</label>
-        <div class="seg" id="cornerSeg">
-          <button data-corner="tl" aria-pressed="true">左上</button>
-          <button data-corner="tr" aria-pressed="false">右上</button>
-          <button data-corner="bl" aria-pressed="false">左下</button>
-          <button data-corner="br" aria-pressed="false">右下</button>
-        </div>
-      </div>
-      <div class="field" id="widthField">
-        <label>Logo 寬度 <b><span id="vW">20.2</span>%</b></label>
-        <input type="range" id="rW" min="4" max="60" step="0.1" value="20.2">
-      </div>
-      <div class="field" id="sizeField" hidden>
-        <label>字級 <b><span id="vS">3.2</span>%</b></label>
-        <input type="range" id="rS" min="0.8" max="12" step="0.1" value="3.2">
-      </div>
-      <div class="field" id="trackField" hidden>
-        <label>字距 <b><span id="vT">6</span>%</b></label>
-        <input type="range" id="rT" min="0" max="40" step="1" value="6">
-      </div>
-      <div class="field">
-        <label>水平邊距 <b><span id="vX">6.7</span>%</b></label>
-        <input type="range" id="rX" min="0" max="25" step="0.1" value="6.7">
-      </div>
-      <div class="field">
-        <label>垂直邊距 <b><span id="vY">5.0</span>%</b></label>
-        <input type="range" id="rY" min="0" max="25" step="0.1" value="5.0">
-      </div>
-      <div class="field" style="color:var(--muted);font-size:12px">
-        邊距以圖片「寬度」為基準，換直式／方形圖也維持一致的視覺留白。
-        <div id="drift" hidden style="margin-top:8px;color:var(--gold)">● 目前已偏離預設值，這篇會跟其他篇不一致</div>
-        <button class="btn-link" id="reset" style="display:block;margin-top:6px">回到預設值</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="actions">
-        <button class="btn" id="dl" disabled>下載這張</button>
-        <button class="btn ghost" id="dlAll" disabled>下載全部 (zip)</button>
-      </div>
-      <button class="btn ghost" id="copy" disabled style="width:100%;margin-top:8px">複製到剪貼簿</button>
-      <div class="name-preview" id="saveHint" hidden></div>
-    </div>
   </div>
 
   <div class="stage">
-    <div class="stage-empty" id="empty">還沒有圖片<br>把圖丟進左邊的框，或按 ⌘V 貼上</div>
+    <div class="stage-empty" id="empty">還沒有圖片<br>把圖拖進「拖曳圖片」框，或按 ⌘V 貼上</div>
     <canvas id="preview" hidden></canvas>
     <div class="meta" id="meta"></div>
     <div id="exportStrip" hidden></div>
   </div>
+
+  <aside class="col col-right">
+    <div class="panel" id="pPos">
+      <div class="panel-head">
+        <h2>位置與大小</h2>
+        <span class="pill" id="drift" data-off="false" title="跟其他篇用同一組位置，成品才會對齊">● 符合預設</span>
+      </div>
+
+      <div class="group corner-field">
+        <div class="corner-pad" id="cornerSeg" role="group" aria-label="角落位置">
+          <button type="button" data-corner="tl" aria-pressed="true" aria-label="左上" title="左上"></button>
+          <button type="button" data-corner="tr" aria-pressed="false" aria-label="右上" title="右上"></button>
+          <button type="button" data-corner="bl" aria-pressed="false" aria-label="左下" title="左下"></button>
+          <button type="button" data-corner="br" aria-pressed="false" aria-label="右下" title="右下"></button>
+        </div>
+        <div class="corner-info">
+          <div class="group-title" style="margin-bottom:2px">角落位置</div>
+          <strong id="vC">左上</strong>
+          <span>點方框的四個角，選要貼在哪裡。</span>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">大小</div>
+        <div class="fields">
+        <div class="field" id="widthField">
+          <label for="rW">Logo 寬度 <b><span id="vW">20.2</span>%</b></label>
+          <div class="range"><input type="range" id="rW" min="4" max="60" step="0.1" value="20.2"></div>
+        </div>
+        <div class="field" id="sizeField" hidden>
+          <label for="rS">字級 <b><span id="vS">3.2</span>%</b></label>
+          <div class="range"><input type="range" id="rS" min="0.8" max="12" step="0.1" value="3.2"></div>
+        </div>
+        <div class="field" id="trackField" hidden>
+          <label for="rT">字距 <b><span id="vT">6</span>%</b></label>
+          <div class="range"><input type="range" id="rT" min="0" max="40" step="1" value="6"></div>
+        </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">邊距<small>以圖片「寬度」為基準，直式、方形圖留白也一致</small></div>
+        <div class="fields">
+        <div class="field">
+          <label for="rX">水平 <b><span id="vX">6.7</span>%</b></label>
+          <div class="range"><input type="range" id="rX" min="0" max="25" step="0.1" value="6.7"></div>
+        </div>
+        <div class="field">
+          <label for="rY">垂直 <b><span id="vY">5.0</span>%</b></label>
+          <div class="range"><input type="range" id="rY" min="0" max="25" step="0.1" value="5.0"></div>
+        </div>
+        </div>
+      </div>
+
+      <div class="drift-note" id="driftNote" hidden>● 這篇的位置與預設不同，會跟其他篇對不齊。滑桿下的金色小刻度就是預設值。</div>
+      <button type="button" class="btn ghost" id="reset" disabled>回到預設值</button>
+    </div>
+
+    <div class="panel" id="pExport">
+      <div class="actions">
+        <button class="btn wide" id="dl" disabled>下載這張</button>
+        <button class="btn ghost" id="dlAll" disabled>下載全部 (zip)</button>
+        <button class="btn ghost" id="copy" disabled>複製到剪貼簿</button>
+      </div>
+      <div class="name-preview" id="saveHint" hidden></div>
+    </div>
+  </aside>
 </main>
 
 <script>
@@ -585,12 +723,15 @@ $('logoFile').addEventListener('change', async () => {
 renderLogoButtons();
 
 /* ---------- controls ---------- */
+const CORNER_NAMES = { tl: '左上', tr: '右上', bl: '左下', br: '右下' };
+
 $('cornerSeg').addEventListener('click', e => {
   const btn = e.target.closest('button');
   if (!btn) return;
   state.corner = btn.dataset.corner;
   [...$('cornerSeg').children].forEach(b =>
     b.setAttribute('aria-pressed', String(b === btn)));
+  $('vC').textContent = CORNER_NAMES[state.corner];
   saveSettings(); render();
 });
 
@@ -703,6 +844,32 @@ function offHouseStyle() {
     : logoWidth() !== defaultWidth(state.logo);
 }
 
+// One place for everything that depends on "is this still the house style":
+// the pill, the explanation and whether the reset button has anything to do.
+function syncDrift() {
+  const off = offHouseStyle();
+  const pill = $('drift');
+  pill.dataset.off = String(off);
+  pill.textContent = off ? '● 已偏離預設' : '● 符合預設';
+  $('driftNote').hidden = !off;
+  $('reset').disabled = !off;
+}
+
+// Each slider shows where its house-style value sits as a tick under the track,
+// as a 0–1 fraction of the slider's own range.
+function syncRangeTicks() {
+  const defaults = {
+    rW: defaultWidth(state.logo), rS: DEFAULTS.size, rT: DEFAULTS.track,
+    rX: DEFAULTS.x, rY: DEFAULTS.y,
+  };
+  for (const [id, value] of Object.entries(defaults)) {
+    const input = $(id);
+    const min = parseFloat(input.min), max = parseFloat(input.max);
+    const f = Math.min(1, Math.max(0, (value - min) / (max - min)));
+    input.parentElement.style.setProperty('--def', f);
+  }
+}
+
 function syncControls() {
   const isText = state.mode === 'text';
   $('logoFields').hidden = isText;
@@ -720,7 +887,9 @@ function syncControls() {
   if ($('text').value !== state.text) $('text').value = state.text;
   colorInput.value = state.color;
   syncPresets();
-  $('drift').hidden = !offHouseStyle();
+  syncDrift();
+  syncRangeTicks();
+  $('vC').textContent = CORNER_NAMES[state.corner];
 
   [...$('modeSeg').children].forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
@@ -942,7 +1111,7 @@ function drawText(ctx, canvas) {
 function render() {
   // Sliders and the corner buttons bypass syncControls, so refresh the drift
   // flag here — the one place every change funnels through.
-  $('drift').hidden = !offHouseStyle();
+  syncDrift();
 
   const has = current >= 0 && items[current];
   emptyEl.hidden = has;
